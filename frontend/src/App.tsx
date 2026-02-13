@@ -78,7 +78,7 @@ export default function App() {
           />
         )}
 
-        {isMutating && tasks.length > 0 && (
+        {!isLoading && !isError && tasks.length > 0 && (
           <Typography variant="caption" color="text.secondary" align="center" sx={{ mt: 2, display: 'block' }}>
             {tasks.filter(task => task.isCompleted).length} of {tasks.length} tasks completed
           </Typography>

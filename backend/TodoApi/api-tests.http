@@ -1,0 +1,41 @@
+### Get all tasks
+GET http://localhost:5232/tasks
+
+### Create a task
+POST http://localhost:5232/tasks
+Content-Type: application/json
+
+{
+  "title": "My first task",
+  "description": "Testing the API"
+}
+
+### Update a task (replace 1 with actual id)
+PUT http://localhost:5232/tasks/1
+Content-Type: application/json
+
+{
+  "isCompleted": true
+}
+
+### Delete a task
+DELETE http://localhost:5232/tasks/1
+
+### Create a task first, note the id
+POST http://localhost:5232/tasks
+Content-Type: application/json
+
+{
+  "title": "Test toggle"
+}
+
+### Toggle it complete (replace 1 with your actual id)
+PUT http://localhost:5232/tasks/1
+Content-Type: application/json
+
+{
+  "isCompleted": true
+}
+
+### Verify it saved
+GET http://localhost:5232/tasks/1
