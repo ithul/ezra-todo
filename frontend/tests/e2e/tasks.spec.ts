@@ -88,6 +88,44 @@ test.describe('Deleting tasks', () => {
   })
 })
 
+test.describe('Editing tasks', () => {
+  test('should edit a task title and description', async ({ page }) => {
+    await addTask(page, 'Original title', 'Original description')
+
+    await page.getByRole('button', { name: /edit-/i }).first().click()
+
+    // Scope to the edit form specifically to avoid collision with AddTaskForm
+    const editForm = page.getByRole('textbox', { name: 'Title', exact: true })
+    await editForm.clear()
+    await editForm.fill('Updated title')
+
+    const descField = page.getByRole('textbox', { name: 'Description (optional)' }).last()
+    await descField.clear()
+    await descField.fill('Updated description')
+
+    await page.getByRole('button', { name: 'Save' }).click()
+
+    await expect(page.getByText('Updated title')).toBeVisible()
+    await expect(page.getByText('Updated description')).toBeVisible()
+    await expect(page.getByText('Original title')).not.toBeVisible()
+  })
+
+  test('should discard changes when cancel is clicked', async ({ page }) => {
+    await addTask(page, 'Task to cancel edit')
+
+    await page.getByRole('button', { name: /edit-/i }).first().click()
+
+    const editForm = page.getByRole('textbox', { name: 'Title', exact: true })
+    await editForm.clear()
+    await editForm.fill('This should not save')
+
+    await page.getByRole('button', { name: 'Cancel' }).click()
+
+    await expect(page.getByText('Task to cancel edit')).toBeVisible()
+    await expect(page.getByText('This should not save')).not.toBeVisible()
+  })
+})
+
 test.describe('Filtering tasks', () => {
   test.beforeEach(async ({ page }) => {
     // Set up a mix of complete and incomplete tasks

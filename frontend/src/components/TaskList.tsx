@@ -7,9 +7,10 @@ interface TaskListProps {
   filter: FilterType
   onToggleTask: (task: Task) => void
   onDeleteTask: (id: number) => void
+  onEditTask: (id: number, title: string, description?: string) => void
 }
 
-export default function TaskList({ tasks, filter, onToggleTask, onDeleteTask }: TaskListProps) {
+export default function TaskList({ tasks, filter, onToggleTask, onDeleteTask, onEditTask }: TaskListProps) {
   const filteredTasks = tasks.filter(task => {
     if (filter === 'active') return !task.isCompleted
     if (filter === 'completed') return task.isCompleted
@@ -27,7 +28,13 @@ export default function TaskList({ tasks, filter, onToggleTask, onDeleteTask }: 
   return (
     <List disablePadding>
       {filteredTasks.map(task => (
-        <TaskItem key={task.id} task={task} onToggle={onToggleTask} onDelete={onDeleteTask} />
+        <TaskItem 
+          key={task.id} 
+          task={task} 
+          onToggle={onToggleTask} 
+          onDelete={onDeleteTask} 
+          onEdit={onEditTask} 
+        />
       ))}
     </List>
   )

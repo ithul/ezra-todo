@@ -25,6 +25,13 @@ export default function App() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tasks'] }),
   })
 
+  // Mutation for editing a task
+  const editTaskMutation = useMutation({
+    mutationFn: ({ id, title, description }: { id: number; title: string; description?: string }) =>
+    updateTask(id, { title, description }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tasks'] }),
+  })
+
   // Mutation for updating a task
   const updateTaskMutation = useMutation({
     mutationFn: (task: Task) => updateTask(task.id, { isCompleted: !task.isCompleted }),
@@ -75,6 +82,7 @@ export default function App() {
             filter={filter}
             onToggleTask={(task) => updateTaskMutation.mutate(task)}
             onDeleteTask={(id) => deleteTaskMutation.mutate(id)}
+            onEditTask={(id, title, description) => editTaskMutation.mutate({ id, title, description })}
           />
         )}
 
