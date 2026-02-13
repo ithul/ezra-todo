@@ -6,6 +6,19 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 
+# .NET build artifacts
+**/bin/
+**/obj/
+
+# .NET test results
+**/TestResults/
+
+# .NET user-specific files
+*.user
+*.suo
+.vs/
+
+
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
