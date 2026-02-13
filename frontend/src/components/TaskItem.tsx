@@ -14,7 +14,7 @@ export default function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
       disablePadding
       sx={styles.listItem}
       secondaryAction={
-        <IconButton edge="end" aria-label="delete" onClick={() => onDelete(task.id)}>
+        <IconButton edge="end" aria-label={`delete-${task.id}`} onClick={() => onDelete(task.id)}>
           <Delete />
         </IconButton>
       }
@@ -23,7 +23,7 @@ export default function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
         color="primary"
         checked={task.isCompleted}
         onChange={() => onToggle(task)}
-        slotProps={{ input: { 'aria-label': `Mark ${task.title} as complete` } }}
+        aria-label={`mark ${task.id} complete`}
       />
       
       <ListItemText
