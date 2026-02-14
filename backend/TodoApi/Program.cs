@@ -10,6 +10,8 @@ builder.Services.AddControllers();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseInMemoryDatabase("TodoDb"));
 
+builder.Services.AddScoped<ITaskListService, TaskListService>();
+
 builder.Services.AddScoped<ITaskService, TaskService>();
 
 builder.Services.AddCors(options =>
