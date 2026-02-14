@@ -42,6 +42,9 @@ export default function TaskItem({ task, onToggle, onDelete, onEdit }: TaskItemP
   }
 
   if (isEditing) {
+    const isValid = editTitle.trim().length > 0
+    const titleError = !isValid ? 'Title is required' : null
+
     return (
       <ListItem disablePadding sx={styles.editListItem}>
         <Stack spacing={1} width="100%">
@@ -49,14 +52,20 @@ export default function TaskItem({ task, onToggle, onDelete, onEdit }: TaskItemP
             label="Title"
             onKeyDown={handleKeyDown}
             onChange={e => setEditTitle(e.target.value)}
+            error={!!titleError}
+            helperText={titleError || `${editTitle.length}/100`}
+            inputProps={{ maxLength: 100 }}
           />
           <TextField value={editDescription} size="small" fullWidth multiline rows={2}
             label="Description (optional)" 
             onKeyDown={handleKeyDown}
             onChange={e => setEditDescription(e.target.value)}
+            helperText={`${editDescription.length}/500`}
+            inputProps={{ maxLength: 500 }}
+            
           />
           <Stack direction="row" spacing={1}>
-            <Button size="small" variant="contained" onClick={handleSave} disabled={!editTitle.trim()}>
+            <Button size="small" variant="contained" onClick={handleSave} disabled={!isValid}>
               Save
             </Button>
             <Button size="small" variant="outlined" onClick={handleCancel}>

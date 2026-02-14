@@ -3,13 +3,13 @@ using System.ComponentModel.DataAnnotations;
 namespace TodoApi.DTOs;
 
 public record CreateTaskRequest(
-  [Required, MinLength(1), MaxLength(200)] string Title,
-  [MaxLength(1000)] string? Description
+  [Required, MinLength(1), MaxLength(100)] string Title,
+  [MaxLength(500)] string? Description
 );
 
 public record UpdateTaskRequest(
-  [MinLength(1), MaxLength(200)] string? Title,
-  [MaxLength(1000)] string? Description,
+  [MinLength(1), MaxLength(100)] string? Title,
+  [MaxLength(500)] string? Description,
   bool? IsCompleted
 );
 
