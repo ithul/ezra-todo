@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using System.Reflection;
 using TodoApi.Data;
 using TodoApi.DTOs;
 using TodoApi.Services;
 using TodoApi.Tests.Helpers;
-using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+
+using TaskModel = TodoApi.Models.Task;
 
 namespace TodoApi.Tests.Services;
 
@@ -12,159 +14,168 @@ public class TaskServiceTests : IDisposable
 {
     private readonly AppDbContext _dbContext;
     private readonly TaskService _taskService;
-    private const int TestListId = 1;
 
     public TaskServiceTests()
     {
         _dbContext = DbContextFactory.CreateInMemoryDbContext();
-        _taskService = new TaskService(_dbContext, NullLogger<TaskService>.Instance);
-
-        // Seed a task list so foreign key constraint is satisfied
-        _dbContext.TaskLists.Add(new TodoApi.Models.TaskList
-        {
-            Id = TestListId,
-            Name = "Test List"
-        });
-        _dbContext.SaveChanges();
+        _taskService = new TaskService(_dbContext);
     }
 
-    public void Dispose() => _dbContext.Dispose();
+    public void Dispose()
+    {
+        _dbContext.Dispose();
+    }
+
+    // GetAllTasksAsync Tests
 
     [Fact]
     public async Task GetAllTasksAsync_ReturnsEmptyList_WhenNoTasksExist()
     {
-        var result = await _taskService.GetAllTasksAsync(TestListId);
+        var result = await _taskService.GetAllTasksAsync();
         Assert.Empty(result);
     }
 
     [Fact]
-    public async Task GetAllTasksAsync_ReturnsAllTasks_OrderedByCreatedAtDescending()
+    public async Task GetAllAsync_ReturnsAllTasks_OrderedByCreatedAtDescending()
     {
-        await _taskService.CreateTaskAsync(new CreateTaskRequest("First task", null, TestListId));
-        await _taskService.CreateTaskAsync(new CreateTaskRequest("Second task", null, TestListId));
+        var task1 = new TaskModel { Title = "Task 1", CreatedAt = DateTime.UtcNow.AddHours(-2) };
+        var task2 = new TaskModel { Title = "Task 2", CreatedAt = DateTime.UtcNow.AddHours(-1) };
+        _dbContext.Tasks.AddRange(task1, task2);
+        await _dbContext.SaveChangesAsync();
 
-        var result = (await _taskService.GetAllTasksAsync(TestListId)).ToList();
-
-        Assert.Equal(2, result.Count);
-        Assert.Equal("Second task", result[0].Title);
-        Assert.Equal("First task", result[1].Title);
+        var result = await _taskService.GetAllTasksAsync();
+        Assert.Equal(2, result.Count());
+        Assert.Equal("Task 2", result.First().Title); // Newest task should come first
     }
 
+    // GetTaskByIdAsync Tests
     [Fact]
     public async Task GetTaskByIdAsync_ReturnsNull_WhenTaskDoesNotExist()
     {
-        var result = await _taskService.GetTaskByIdAsync(TestListId, 999);
+        var result = await _taskService.GetTaskByIdAsync(999);
         Assert.Null(result);
     }
 
     [Fact]
     public async Task GetTaskByIdAsync_ReturnsTask_WhenTaskExists()
     {
-        var created = await _taskService.CreateTaskAsync(
-            new CreateTaskRequest("Test Task", null, TestListId));
+        var task = new TaskModel { Title = "Test Task" };
+        _dbContext.Tasks.Add(task);
+        await _dbContext.SaveChangesAsync(); 
 
-        var result = await _taskService.GetTaskByIdAsync(TestListId, created.Id);
-
+        var result = await _taskService.GetTaskByIdAsync(task.Id);
         Assert.NotNull(result);
-        Assert.Equal("Test Task", result.Title);
+        Assert.Equal(task.Id, result.Id);
+        Assert.Equal(task.Title, result.Title);
     }
 
+    // CreateTaskAsync Tests
     [Fact]
     public async Task CreateTaskAsync_CreatesAndReturnsTask()
     {
-        var result = await _taskService.CreateTaskAsync(
-            new CreateTaskRequest("New Task", "Some description", TestListId));
+        var request = new CreateTaskRequest("New Task", "Task description");
+        var result = await _taskService.CreateTaskAsync(request);
 
         Assert.NotNull(result);
-        Assert.Equal("New Task", result.Title);
-        Assert.Equal("Some description", result.Description);
+        Assert.Equal(request.Title, result.Title);
+        Assert.Equal(request.Description, result.Description);
         Assert.False(result.IsCompleted);
+        Assert.True(result.Id > 0); // Id should be set by the database
+        Assert.True(result.CreatedAt <= DateTime.UtcNow); // CreatedAt should be set to current time
     }
 
     [Fact]
-    public async Task CreateTaskAsync_TrimsTitleAndDescription()
+    public async Task CreateTaskAsync_TrimTitleAndDescription()
     {
-        var result = await _taskService.CreateTaskAsync(
-            new CreateTaskRequest("  New Task  ", "  Some description  ", TestListId));
+        var request = new CreateTaskRequest("  New Task  ", "  Task description  ");
+        var result = await _taskService.CreateTaskAsync(request);
 
-        Assert.Equal("New Task", result.Title);
-        Assert.Equal("Some description", result.Description);
+        Assert.NotNull(result);
+        Assert.Equal("New Task", result.Title); // Title should be trimmed
+        Assert.Equal("Task description", result.Description); // Description should be trimmed
     }
 
     [Fact]
-    public async Task CreateTaskAsync_PersistsTask_ToDatabase()
+    public async Task CreateAsync_PersistsTask_ToDatabase()
     {
-        await _taskService.CreateTaskAsync(
-            new CreateTaskRequest("Persisted Task", null, TestListId));
+        var request = new CreateTaskRequest("Persisted Task", "Should be saved in DB");
+        var result = await _taskService.CreateTaskAsync(request);
 
         var all = await _dbContext.Tasks.ToListAsync();
         Assert.Single(all);
     }
 
+    // UpdateTaskAsync Tests
     [Fact]
     public async Task UpdateTaskAsync_ReturnsNull_WhenTaskDoesNotExist()
     {
-        var result = await _taskService.UpdateTaskAsync(
-            TestListId, 999, new UpdateTaskRequest(null, null, null));
+        var request = new UpdateTaskRequest("Updated Title", null, null);
+        var result = await _taskService.UpdateTaskAsync(999, request);
         Assert.Null(result);
     }
 
     [Fact]
-    public async Task UpdateTaskAsync_UpdatesIsCompleted()
+    public async Task UpdateTaskAsync_UpdatesAndReturnsTask()
     {
-        var created = await _taskService.CreateTaskAsync(
-            new CreateTaskRequest("Task", null, TestListId));
+        var task = new TaskModel { Title = "Original Task", Description = "Original description" };
+        _dbContext.Tasks.Add(task);
+        await _dbContext.SaveChangesAsync();
 
-        var result = await _taskService.UpdateTaskAsync(
-            TestListId, created.Id, new UpdateTaskRequest(null, null, true));
-
+        var request = new UpdateTaskRequest("Updated Task", "Updated description", true);
+        var result = await _taskService.UpdateTaskAsync(task.Id, request);
         Assert.NotNull(result);
+        Assert.Equal("Updated Task", result.Title);
+        Assert.Equal("Updated description", result.Description);
         Assert.True(result.IsCompleted);
     }
 
     [Fact]
-    public async Task UpdateTaskAsync_UpdatesTitle()
+    public async Task UpdateTaskAsync_TrimTitleAndDescription()
     {
-        var created = await _taskService.CreateTaskAsync(
-            new CreateTaskRequest("Old title", null, TestListId));
+        var task = new TaskModel { Title = "Original Task", Description = "Original description" };
+        _dbContext.Tasks.Add(task);
+        await _dbContext.SaveChangesAsync();
 
-        var result = await _taskService.UpdateTaskAsync(
-            TestListId, created.Id, new UpdateTaskRequest("New title", null, null));
-
+        var request = new UpdateTaskRequest("  Updated Task  ", "  Updated description  ", null);
+        var result = await _taskService.UpdateTaskAsync(task.Id, request);
         Assert.NotNull(result);
-        Assert.Equal("New title", result.Title);
+        Assert.Equal("Updated Task", result.Title); // Title should be trimmed
+        Assert.Equal("Updated description", result.Description); // Description should be trimmed
     }
 
     [Fact]
-    public async Task UpdateTaskAsync_DoesNotChangeTitle_WhenTitleIsNull()
+    public async Task UpdateAsync_DoesNotChangeTitleOrDescription_WhenTitleOrDescriptionIsNull()
     {
-        var created = await _taskService.CreateTaskAsync(
-            new CreateTaskRequest("Original title", null, TestListId));
+        var task = new TaskModel { Title = "Original Task", Description = "Original description" };
+        _dbContext.Tasks.Add(task);
+        await _dbContext.SaveChangesAsync();
 
-        var result = await _taskService.UpdateTaskAsync(
-            TestListId, created.Id, new UpdateTaskRequest(null, null, true));
-
+        var request = new UpdateTaskRequest(null, null, null);
+        var result = await _taskService.UpdateTaskAsync(task.Id, request);
         Assert.NotNull(result);
-        Assert.Equal("Original title", result.Title);
+        Assert.Equal("Original Task", result.Title); // Title should remain unchanged
+        Assert.Equal("Original description", result.Description); // Description should remain unchanged
     }
 
+    // DeleteTaskAsync Tests
     [Fact]
     public async Task DeleteTaskAsync_ReturnsFalse_WhenTaskDoesNotExist()
-    {
-        var result = await _taskService.DeleteTaskAsync(TestListId, 999);
+    {        
+        var result = await _taskService.DeleteTaskAsync(999);
         Assert.False(result);
     }
 
     [Fact]
-    public async Task DeleteTaskAsync_ReturnsTrueAndRemovesTask()
-    {
-        var created = await _taskService.CreateTaskAsync(
-            new CreateTaskRequest("Task to delete", null, TestListId));
+    public async Task DeleteTaskAsync_DeletesTaskAndReturnsTrue()
+    {        
+        var task = new TaskModel { Title = "Task to Delete" };
+        _dbContext.Tasks.Add(task);
+        await _dbContext.SaveChangesAsync();
 
-        var result = await _taskService.DeleteTaskAsync(TestListId, created.Id);
-
+        var result = await _taskService.DeleteTaskAsync(task.Id);
         Assert.True(result);
-        var all = await _dbContext.Tasks.ToListAsync();
-        Assert.Empty(all);
+
+        var allTasks = await _dbContext.Tasks.ToListAsync();
+        Assert.Empty(allTasks);
     }
 }

@@ -5,7 +5,7 @@ using TodoApi.Services;
 namespace TodoApi.Controllers;
 
 [ApiController]
-[Route("tasklists/{taskListId}/tasks")]
+[Route("[controller]")]
 public class TasksController : ControllerBase
 {
     private readonly ITaskService _taskService;
@@ -16,41 +16,42 @@ public class TasksController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll(int taskListId)
+    public async Task<IActionResult> GetAllTasks()
     {
-        var tasks = await _taskService.GetAllTasksAsync(taskListId);
+        var tasks = await _taskService.GetAllTasksAsync();
         return Ok(tasks);
     }
 
     [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(int taskListId, int id)
+    public async Task<IActionResult> GetTaskById(int id)
     {
-        var task = await _taskService.GetTaskByIdAsync(taskListId, id);
-        return task is null ? NotFound() : Ok(task);
+        var task = await _taskService.GetTaskByIdAsync(id);
+        if (task == null) return NotFound();
+        return Ok(task);
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create(int taskListId, [FromBody] CreateTaskRequest request)
+    public async Task<IActionResult> CreateTask([FromBody] CreateTaskRequest request)
     {
         if (!ModelState.IsValid) return BadRequest(ModelState);
-        // Override whatever taskListId was in the body with the route value
-        var scopedRequest = request with { TaskListId = taskListId };
-        var task = await _taskService.CreateTaskAsync(scopedRequest);
-        return CreatedAtAction(nameof(GetById), new { taskListId, id = task.Id }, task);
+        var createdTask = await _taskService.CreateTaskAsync(request);
+        return CreatedAtAction(nameof(GetTaskById), new { id = createdTask.Id }, createdTask);
     }
 
     [HttpPut("{id}")]
-    public async Task<IActionResult> Update(int taskListId, int id, [FromBody] UpdateTaskRequest request)
+    public async Task<IActionResult> UpdateTask(int id, [FromBody] UpdateTaskRequest request)
     {
         if (!ModelState.IsValid) return BadRequest(ModelState);
-        var task = await _taskService.UpdateTaskAsync(taskListId, id, request);
-        return task is null ? NotFound() : Ok(task);
+        var updatedTask = await _taskService.UpdateTaskAsync(id, request);
+        if (updatedTask == null) return NotFound();
+        return Ok(updatedTask);
     }
 
     [HttpDelete("{id}")]
-    public async Task<IActionResult> Delete(int taskListId, int id)
+    public async Task<IActionResult> DeleteTask(int id)
     {
-        var deleted = await _taskService.DeleteTaskAsync(taskListId, id);
-        return deleted ? NoContent() : NotFound();
+        var success = await _taskService.DeleteTaskAsync(id);
+        if (!success) return NotFound();
+        return NoContent();
     }
 }

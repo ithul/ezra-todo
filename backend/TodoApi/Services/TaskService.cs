@@ -1,88 +1,72 @@
 using Microsoft.EntityFrameworkCore;
 using TodoApi.Data;
 using TodoApi.DTOs;
-using TodoApi.Models;
 
 namespace TodoApi.Services;
 
+// Alias to avoid collision between System.Threading.Tasks.Task and our Task model
+using TaskModel = Models.Task;
+
 public class TaskService : ITaskService
 {
-    private readonly AppDbContext _db;
-    private readonly ILogger<TaskService> _logger;
+    private readonly AppDbContext _dbContext;
 
-    public TaskService(AppDbContext db, ILogger<TaskService> logger)
+    public TaskService(AppDbContext dbContext)
     {
-        _db = db;
-        _logger = logger;
+        _dbContext = dbContext;
     }
 
-    public async Task<IEnumerable<TaskResponse>> GetAllTasksAsync(int taskListId)
+    public async Task<IEnumerable<TaskResponse>> GetAllTasksAsync()
     {
-        _logger.LogInformation("Fetching all tasks for list {TaskListId}", taskListId);
-        return await _db.Tasks
-            .Where(t => t.TaskListId == taskListId)
+        return await _dbContext.Tasks
             .OrderByDescending(t => t.CreatedAt)
             .Select(t => ToResponse(t))
             .ToListAsync();
     }
 
-    public async Task<TaskResponse?> GetTaskByIdAsync(int taskListId, int id)
+    public async Task<TaskResponse?> GetTaskByIdAsync(int id)
     {
-        var task = await _db.Tasks
-            .FirstOrDefaultAsync(t => t.Id == id && t.TaskListId == taskListId);
-        return task is null ? null : ToResponse(task);
+        var task = await _dbContext.Tasks.FindAsync(id);
+        if (task == null) return null;
+        return ToResponse(task);
     }
 
     public async Task<TaskResponse> CreateTaskAsync(CreateTaskRequest request)
     {
-        _logger.LogInformation("Creating task '{Title}' in list {TaskListId}",
-            request.Title, request.TaskListId);
-
-        var task = new TodoTask
+        var task = new TaskModel
         {
             Title = request.Title.Trim(),
             Description = request.Description?.Trim(),
-            TaskListId = request.TaskListId,
         };
-
-        _db.Tasks.Add(task);
-        await _db.SaveChangesAsync();
+        _dbContext.Tasks.Add(task);
+        await _dbContext.SaveChangesAsync();
         return ToResponse(task);
     }
 
-    public async Task<TaskResponse?> UpdateTaskAsync(int taskListId, int id, UpdateTaskRequest request)
+    public async Task<TaskResponse?> UpdateTaskAsync(int id, UpdateTaskRequest request)
     {
-        var task = await _db.Tasks
-            .FirstOrDefaultAsync(t => t.Id == id && t.TaskListId == taskListId);
+        var task = await _dbContext.Tasks.FindAsync(id);
+        if (task == null) return null;
 
-        if (task is null)
-        {
-            _logger.LogWarning("Task {Id} not found in list {TaskListId}", id, taskListId);
-            return null;
-        }
+        if (!string.IsNullOrEmpty(request.Title)) task.Title = request.Title.Trim();
+        if (!string.IsNullOrEmpty(request.Description)) task.Description = request.Description.Trim();
+        if (request.IsCompleted.HasValue) task.IsCompleted = request.IsCompleted.Value;
 
-        if (request.Title is not null) task.Title = request.Title.Trim();
-        if (request.Description is not null) task.Description = request.Description.Trim();
-        if (request.IsCompleted is not null) task.IsCompleted = request.IsCompleted.Value;
-
-        await _db.SaveChangesAsync();
+        await _dbContext.SaveChangesAsync();
         return ToResponse(task);
     }
 
-    public async Task<bool> DeleteTaskAsync(int taskListId, int id)
+    public async Task<bool> DeleteTaskAsync(int id)
     {
-        var task = await _db.Tasks
-            .FirstOrDefaultAsync(t => t.Id == id && t.TaskListId == taskListId);
+        var task = await _dbContext.Tasks.FindAsync(id);
+        if (task == null) return false;
 
-        if (task is null) return false;
-
-        _db.Tasks.Remove(task);
-        await _db.SaveChangesAsync();
-        _logger.LogInformation("Deleted task {Id} from list {TaskListId}", id, taskListId);
+        _dbContext.Tasks.Remove(task);
+        await _dbContext.SaveChangesAsync();
         return true;
     }
 
-    private static TaskResponse ToResponse(TodoTask task) => new(
+    private static TaskResponse ToResponse(TaskModel task) => new(
         task.Id,
         task.Title,
         task.Description,
